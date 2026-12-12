@@ -1,0 +1,12 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Versus",
+  "version": "1.0.0",
+  "identifier": "app.stormlab.pocketversus",
+  "build": { "frontendDist": "../web" },
+  "app": {
+    "windows": [{ "title": "Versus", "width": 450, "height": 800 }],
+    "security": { "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'" }
+  },
+  "bundle": { "active": true, "icon": ["icons/icon.png"] }
+}
