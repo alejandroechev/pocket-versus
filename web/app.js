@@ -1,6 +1,7 @@
 import {cribGame,dealCrib,discard,peg,cpuPeg,available,face,suit} from './crib.js';
 import {goGame,goMove,cpuGo} from './go.js';
 import {beaconGame,cards,playCard,endTurn,reward} from './beacon.js';
+import {lessons,practice,attempt,practiceBoard} from './tutorial.js';
 const games={
   crib:['Cribbage','♣','Mesa de cartas',cribGame,'Gana quien llegue primero a 121 puntos. Aparta dos de tus seis cartas para la cuna de quien reparte. En la cuenta, alterna cartas sin superar 31 (las figuras valen 10 y el as 1). Se anotan 15, 31, parejas, tríos, cuartetos, escaleras y última carta. Los pases son automáticos. Después puntúan la mano de quien no reparte, la otra mano y la cuna, junto al corte: combina quince, parejas, escaleras, color y jota del palo del corte. El reparto se alterna.'],
   go:['Go · 9×9','●','Piedra y territorio',goGame,'Juegas con negras. Toca una intersección vacía. Las piedras del mismo color conectadas por los lados forman un grupo; si pierde su última libertad (punto vacío vecino), se captura. No se permite el suicidio ni repetir una posición anterior. Para terminar, ambos jugadores deben pasar seguidos. Captura los grupos muertos antes de pasar: se cuenta el tablero tal como queda. Cada piedra y cada punto vacío rodeado solo por tu color valen uno. Blancas reciben 6,5 puntos adicionales.'],
@@ -11,6 +12,7 @@ let data;try{data=JSON.parse(localStorage.getItem(key));}catch{}
 if(!games[data?.mode]||!data?.games)data={mode:'crib',games:{}};
 const game=()=>data.games[data.mode];if(!game())data.games[data.mode]=games[data.mode][3](seed());
 let selected=[],notice='',timer=null,storageOK=true;
+let training=null;
 function save(){try{localStorage.setItem(key,JSON.stringify(data));storageOK=true;}catch{storageOK=false;}}
 function el(tag,cls='',text=''){const e=document.createElement(tag);e.className=cls;e.textContent=text;return e;}
 function button(text,fn,cls=''){const b=el('button',cls,text);b.type='button';b.onclick=fn;return b;}
@@ -30,6 +32,31 @@ $('library').onclick=()=>{const c=sheet('Sala de juegos');for(const [k,[name,ico
 $('help').onclick=()=>sheet(`Reglas · ${games[data.mode][0]}`).append(el('p','',games[data.mode][4]));
 $('log').onclick=()=>{const c=sheet('Últimas jugadas');for(const msg of game().log.slice().reverse())c.append(el('p','',msg));if(!c.children.length)c.append(el('p','','Aún no hay jugadas.'));};
 $('close').onclick=()=>$('sheet').close();
+$('tutorial').onclick=()=>{clearTimeout(timer);training=practice(data.mode);tutorialView();};
+$('sheet').addEventListener('close',()=>{if(training){training=null;schedule();}});
+function tutorialView(){
+  const s=training,steps=lessons[s.mode],step=steps[s.index],c=sheet(`Tutorial · ${games[s.mode][0]}`);
+  const respond=k=>{attempt(s,k);tutorialView();};
+  c.append(el('small','tag',`PRÁCTICA · PASO ${s.index+1} DE ${steps.length}`),el('h3','',step.title),el('p','',step.why),el('p','panel',practiceBoard(s)));
+  if(s.mode==='go'){
+    const board=el('div','goban');c.append(board);
+    s.g.board.forEach((v,i)=>{
+      const b=button('',()=>respond(i),`point${v?' stone':''}${v===2?' white':''}${i===s.g.last?' last':''}`);
+      if(i===step.target&&!s.complete)b.classList.add('guide-point');
+      b.disabled=s.complete||!!v||step.target===undefined;b.setAttribute('aria-label',`${'ABCDEFGHJ'[i%9]}${9-(i/9|0)}: ${['vacío','negra','blanca'][v]}`);board.append(b);
+    });
+  }
+  if(!s.complete){
+    const row=el('div','row');for(const [k,text] of step.options(s.g)){
+      const b=button(text,()=>respond(k));if(s.picks.includes(k))b.setAttribute('aria-pressed','true');row.append(b);
+    }c.append(row);
+  }
+  const msg=el('p','tutorial-feedback',s.message);msg.setAttribute('role','status');c.append(msg);
+  const nav=el('div','row');
+  if(s.index)nav.append(button('Anterior',()=>{training=practice(s.mode,s.index-1);tutorialView();$('sheet').scrollTop=0;}));
+  if(s.complete)nav.append(s.index+1<steps.length?button('Siguiente',()=>{training=practice(s.mode,s.index+1);tutorialView();$('sheet').scrollTop=0;},'primary'):button('Volver a mi partida',()=>$('sheet').close(),'primary'));
+  c.append(nav);
+}
 $('new').onclick=()=>sheet('¿Nueva partida?').append(el('p','',`Se reemplazará solo tu partida de ${games[data.mode][0]}.`),button('Empezar de nuevo',()=>switchTo(data.mode,true),'primary'));
 function cribView(g,t){
   const scores=panel(t,'Marcador');scores.append(el('p','metric',`Tú ${g.score[0]}  ·  Máquina ${g.score[1]}`),el('small','',`Mano ${g.round} · Cuna: ${g.dealer?'máquina':'tuya'} · Meta: 121`));
